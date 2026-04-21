@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: brainscan-ai
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free                   # upgrade to starter for more RAM / no sleep
+
+    envVars:
+      # Required if you want Claude Vision fallback (no trained model)
+      - key: ANTHROPIC_API_KEY
+        sync: false              # set this in the Render dashboard → Environment
+
+      # Optional: point to your trained model on Hugging Face Hub
+      # - key: HF_MODEL_REPO
+      #   value: your-username/brain-tumor-resnet50
+
+    healthCheckPath: /api/health
+    autoDeploy: true

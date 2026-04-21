@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrainScan AI — Tumor Detection System</title>
+<style>
+/* ── Reset & base ───────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e1a;
+  --panel:#111827;
+  --card:#1a2236;
+  --border:#1e2d47;
+  --teal:#14b8a6;
+  --teal-dim:#0d9488;
+  --teal-glow:rgba(20,184,166,.18);
+  --blue:#3b82f6;
+  --red:#ef4444;
+  --amber:#f59e0b;
+  --green:#22c55e;
+  --text:#e2e8f0;
+  --muted:#64748b;
+  --white:#f8fafc;
+  --font:'Inter',system-ui,sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden}
+a{color:var(--teal);text-decoration:none}
+
+/* ── Header ─────────────────────────────────────── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 32px;
+  background:rgba(10,14,26,.85);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:100;
+}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:32px;height:32px}
+.logo-text{font-size:18px;font-weight:700;letter-spacing:-.3px;color:var(--white)}
+.logo-text span{color:var(--teal)}
+.header-badge{
+  display:flex;align-items:center;gap:6px;
+  font-size:12px;color:var(--muted);
+  background:var(--card);border:1px solid var(--border);
+  padding:4px 10px;border-radius:20px;
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── Disclaimer ─────────────────────────────────── */
+.disclaimer{
+  background:rgba(245,158,11,.08);border-bottom:1px solid rgba(245,158,11,.25);
+  padding:9px 32px;font-size:12px;color:#fbbf24;
+  display:flex;align-items:center;gap:8px;
+}
+
+/* ── Main layout ─────────────────────────────────── */
+main{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:24px 32px;max-width:1280px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:16px}}
+
+/* ── Panels ──────────────────────────────────────── */
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.panel-header{
+  padding:14px 18px;border-bottom:1px solid var(--border);
+  font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;
+  display:flex;align-items:center;gap:8px;
+}
+.panel-header svg{opacity:.6}
+.panel-body{padding:18px}
+
+/* ── Upload zone ─────────────────────────────────── */
+#dropzone{
+  border:2px dashed var(--border);border-radius:10px;
+  min-height:230px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  cursor:pointer;transition:all .2s;padding:24px;
+  position:relative;
+}
+#dropzone:hover,#dropzone.drag-over{
+  border-color:var(--teal);background:var(--teal-glow);
+}
+#dropzone .dz-icon{opacity:.3;transition:.2s}
+#dropzone:hover .dz-icon{opacity:.6}
+#dropzone p{font-size:14px;color:var(--muted);text-align:center;line-height:1.6}
+#dropzone strong{color:var(--teal)}
+#file-input{display:none}
+
+/* ── Canvas area ─────────────────────────────────── */
+#canvas-wrap{display:none;position:relative;border-radius:10px;overflow:hidden}
+#mri-canvas{display:block;width:100%;border-radius:10px}
+.canvas-badge{
+  position:absolute;top:10px;left:10px;
+  background:rgba(0,0,0,.7);border:1px solid var(--teal);border-radius:6px;
+  padding:4px 10px;font-size:11px;font-weight:600;color:var(--teal);
+  letter-spacing:.5px;text-transform:uppercase;
+}
+.canvas-badge.right{left:auto;right:10px;color:#a78bfa;border-color:#a78bfa}
+
+/* ── Image tabs ───────────────────────────────────── */
+.img-tabs{display:flex;gap:4px;margin-bottom:10px}
+.img-tab{
+  flex:1;padding:7px;border:1px solid var(--border);border-radius:7px;
+  background:transparent;color:var(--muted);font-size:12px;font-weight:600;
+  cursor:pointer;transition:.15s;font-family:var(--font);
+}
+.img-tab.active{background:var(--teal-glow);border-color:var(--teal);color:var(--teal)}
+.img-tab:hover:not(.active){border-color:var(--muted)}
+
+/* ── Analyze button ──────────────────────────────── */
+#analyze-btn{
+  width:100%;margin-top:12px;padding:12px;
+  background:linear-gradient(135deg,var(--teal-dim),#0891b2);
+  border:none;border-radius:9px;
+  color:#fff;font-size:14px;font-weight:700;font-family:var(--font);
+  cursor:pointer;transition:.15s;letter-spacing:.2px;
+  display:none;
+}
+#analyze-btn:hover{filter:brightness(1.1)}
+#analyze-btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
+#clear-btn{
+  width:100%;margin-top:6px;padding:8px;
+  background:transparent;border:1px solid var(--border);border-radius:9px;
+  color:var(--muted);font-size:13px;font-family:var(--font);cursor:pointer;
+  display:none;
+}
+#clear-btn:hover{border-color:var(--muted);color:var(--text)}
+
+/* ── Loading ────────────────────────────────────── */
+#loading{display:none;align-items:center;justify-content:center;padding:32px;flex-direction:column;gap:14px}
+.spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--teal);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-size:13px;color:var(--muted);animation:fade 1.5s ease-in-out infinite}
+@keyframes fade{0%,100%{opacity:.4}50%{opacity:1}}
+
+/* ── Results ─────────────────────────────────────── */
+#placeholder{padding:40px;text-align:center;color:var(--muted);font-size:14px;line-height:2}
+#placeholder .ph-icon{font-size:40px;opacity:.2;margin-bottom:8px}
+#results{display:none}
+
+/* ── Tumor type card ─────────────────────────────── */
+.type-card{
+  border-radius:10px;padding:16px 18px;margin-bottom:14px;
+  border:1px solid var(--border);position:relative;overflow:hidden;
+}
+.type-card::before{
+  content:'';position:absolute;inset:0;opacity:.07;
+  background:linear-gradient(135deg,var(--accent-color),transparent);
+}
+.type-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:6px}
+.type-name{font-size:26px;font-weight:800;letter-spacing:-.5px;color:var(--accent-color)}
+.type-confidence{
+  position:absolute;top:16px;right:18px;
+  font-size:28px;font-weight:800;opacity:.9;color:var(--accent-color);
+}
+.conf-label{font-size:10px;text-align:right;color:var(--muted);margin-top:-4px}
+
+/* ── Probability bars ────────────────────────────── */
+.probs-section{margin-bottom:14px}
+.prob-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.prob-name{width:90px;font-size:12px;font-weight:600;color:var(--muted);text-transform:capitalize;flex-shrink:0}
+.prob-bar-wrap{flex:1;height:8px;background:var(--card);border-radius:4px;overflow:hidden}
+.prob-bar-fill{height:100%;border-radius:4px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+.prob-val{width:42px;text-align:right;font-size:12px;font-weight:600;color:var(--text)}
+
+/* ── Location card ───────────────────────────────── */
+.location-card{
+  background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:14px 16px;margin-bottom:14px;
+  display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start;
+}
+.loc-details{}
+.loc-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:8px}
+.loc-badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.badge{
+  padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;
+  letter-spacing:.3px;text-transform:capitalize;
+}
+.badge-teal{background:rgba(20,184,166,.15);color:var(--teal);border:1px solid rgba(20,184,166,.3)}
+.badge-blue{background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.3)}
+.loc-desc{font-size:12px;color:var(--muted);line-height:1.6}
+
+/* ── Brain SVG diagram ────────────────────────────── */
+#brain-svg-wrap{width:100px;flex-shrink:0}
+.region-highlight{transition:fill .4s,opacity .4s;opacity:.15}
+.region-highlight.active{opacity:.8}
+
+/* ── Info cards ──────────────────────────────────── */
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.info-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.info-card-label{font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.info-card-val{font-size:13px;font-weight:600;color:var(--text)}
+
+/* ── Clinical note ───────────────────────────────── */
+.clinical-note{
+  background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);
+  border-radius:8px;padding:12px 14px;font-size:12px;color:#93c5fd;line-height:1.7;
+}
+.clinical-label{font-size:10px;font-weight:700;letter-spacing:.5px;color:#60a5fa;margin-bottom:4px;text-transform:uppercase}
+
+/* ── Mode badge ──────────────────────────────────── */
+.mode-tag{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;
+  padding:3px 8px;border-radius:4px;
+}
+.mode-model{background:rgba(20,184,166,.12);color:var(--teal);border:1px solid rgba(20,184,166,.25)}
+.mode-ai{background:rgba(167,139,250,.12);color:#a78bfa;border:1px solid rgba(167,139,250,.25)}
+
+/* ── Error ───────────────────────────────────────── */
+.error-box{
+  background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);
+  border-radius:8px;padding:14px;font-size:13px;color:#fca5a5;
+  display:none;margin-top:10px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg class="logo-icon" viewBox="0 0 32 32" fill="none">
+      <circle cx="16" cy="16" r="15" stroke="#14b8a6" stroke-width="1.5"/>
+      <path d="M8 16 Q10 8 16 9 Q22 8 24 16 Q22 24 16 23 Q10 24 8 16Z" fill="none" stroke="#14b8a6" stroke-width="1.2"/>
+      <circle cx="16" cy="16" r="3" fill="#14b8a6" opacity=".4"/>
+      <line x1="16" y1="1" x2="16" y2="6" stroke="#14b8a6" stroke-width="1"/>
+      <line x1="16" y1="26" x2="16" y2="31" stroke="#14b8a6" stroke-width="1"/>
+    </svg>
+    <span class="logo-text">Brain<span>Scan</span> AI</span>
+  </div>
+  <div class="header-badge">
+    <span class="dot"></span>
+    <span id="mode-label">Connecting…</span>
+  </div>
+</header>
+
+<div class="disclaimer">
+  ⚠️ &nbsp;For research and educational use only. Not a substitute for professional medical diagnosis.
+</div>
+
+<main>
+
+  <!-- ── LEFT: Upload + Image ─────────────────────────────────────────── -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        MRI Input
+      </div>
+      <div class="panel-body">
+
+        <!-- Drop zone -->
+        <div id="dropzone" onclick="document.getElementById('file-input').click()">
+          <svg class="dz-icon" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#14b8a6" stroke-width="1.2">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <p><strong>Drop MRI image here</strong><br>or click to browse<br><span style="font-size:12px">Supports JPEG · PNG · DICOM-preview</span></p>
+        </div>
+        <input type="file" id="file-input" accept="image/*">
+
+        <!-- Canvas view -->
+        <div id="canvas-wrap">
+          <div class="img-tabs">
+            <button class="img-tab active" onclick="switchTab('original')">Original MRI</button>
+            <button class="img-tab" id="tab-heatmap" onclick="switchTab('heatmap')" disabled>GradCAM Heatmap</button>
+          </div>
+          <div style="position:relative">
+            <canvas id="mri-canvas"></canvas>
+            <span class="canvas-badge" id="orig-badge">Original</span>
+            <span class="canvas-badge right" id="heat-badge" style="display:none">GradCAM</span>
+          </div>
+        </div>
+
+        <button id="analyze-btn" onclick="analyze()">⚡ Analyze Tumor</button>
+        <button id="clear-btn"   onclick="reset()">✕ Clear image</button>
+        <div id="error-box" class="error-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT: Results ───────────────────────────────────────────────── -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Analysis Results
+      </div>
+      <div class="panel-body">
+
+        <div id="placeholder">
+          <div class="ph-icon">🧠</div>
+          <strong style="color:var(--text)">No MRI loaded</strong><br>
+          Upload a brain MRI image<br>and click Analyze to begin
+        </div>
+
+        <div id="loading">
+          <div class="spinner"></div>
+          <p class="loading-text" id="load-msg">Preprocessing image…</p>
+        </div>
+
+        <div id="results">
+
+          <!-- Tumor type + confidence -->
+          <div class="type-card" id="type-card">
+            <div class="type-label">Detected class</div>
+            <div class="type-name"  id="r-type">—</div>
+            <div class="type-confidence" id="r-conf">—</div>
+            <div class="conf-label">confidence</div>
+          </div>
+
+          <!-- Probability bars -->
+          <div class="probs-section">
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:10px">Class probabilities</div>
+            <div id="prob-bars"></div>
+          </div>
+
+          <!-- Location -->
+          <div class="location-card">
+            <div class="loc-details">
+              <div class="loc-label">Tumor location</div>
+              <div class="loc-badges" id="r-badges"></div>
+              <div class="loc-desc"  id="r-loc-desc">—</div>
+            </div>
+            <div id="brain-svg-wrap">
+              <!-- SVG brain diagram, regions highlighted by JS -->
+              <svg viewBox="0 0 100 130" fill="none" id="brain-svg" style="width:100%">
+                <!-- Cerebral outline -->
+                <ellipse cx="50" cy="52" rx="36" ry="40" fill="#1a2236" stroke="#1e2d47" stroke-width="1.5"/>
+                <!-- Hemisphere line -->
+                <line x1="50" y1="12" x2="50" y2="92" stroke="#1e2d47" stroke-width="1"/>
+                <!-- Lobes (coloured regions) -->
+                <!-- Frontal -->
+                <path id="rgn-frontal_lobe"      d="M50 12 Q20 14 16 42 L50 42 Z" class="region-highlight" fill="#14b8a6"/>
+                <path id="rgn-frontal_lobe-r"     d="M50 12 Q80 14 84 42 L50 42 Z" class="region-highlight" fill="#14b8a6"/>
+                <!-- Parietal -->
+                <path id="rgn-parietal_lobe"     d="M16 42 Q14 66 22 80 L50 80 L50 42 Z" class="region-highlight" fill="#3b82f6"/>
+                <path id="rgn-parietal_lobe-r"   d="M84 42 Q86 66 78 80 L50 80 L50 42 Z" class="region-highlight" fill="#3b82f6"/>
+                <!-- Temporal -->
+                <path id="rgn-temporal_lobe"     d="M16 52 Q10 68 18 82 L28 74 L22 55 Z" class="region-highlight" fill="#f59e0b"/>
+                <path id="rgn-temporal_lobe-r"   d="M84 52 Q90 68 82 82 L72 74 L78 55 Z" class="region-highlight" fill="#f59e0b"/>
+                <!-- Occipital -->
+                <path id="rgn-occipital_lobe"    d="M22 80 Q36 95 50 92 Q64 95 78 80 L50 80 Z" class="region-highlight" fill="#a855f7"/>
+                <!-- Cerebellum -->
+                <ellipse id="rgn-cerebellum"     cx="50" cy="112" rx="22" ry="13" class="region-highlight" fill="#ec4899"/>
+                <ellipse cx="50" cy="112" rx="22" ry="13" fill="none" stroke="#1e2d47" stroke-width="1.2"/>
+                <!-- Brainstem -->
+                <rect id="rgn-brainstem"         x="44" y="88" width="12" height="18" rx="4" class="region-highlight" fill="#64748b"/>
+                <!-- Pituitary -->
+                <circle id="rgn-pituitary_region" cx="50" cy="76" r="5" class="region-highlight" fill="#ef4444"/>
+                <!-- Labels (tiny) -->
+                <text x="50" y="112" text-anchor="middle" font-size="6" fill="#475569">CB</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Info grid -->
+          <div class="info-grid">
+            <div class="info-card"><div class="info-card-label">Hemisphere</div><div class="info-card-val" id="r-hemi">—</div></div>
+            <div class="info-card"><div class="info-card-label">Region</div><div class="info-card-val" id="r-region">—</div></div>
+            <div class="info-card"><div class="info-card-label">MRI finding</div><div class="info-card-val" id="r-finding" style="font-size:11px;line-height:1.4">—</div></div>
+            <div class="info-card"><div class="info-card-label">Analysis mode</div><div class="info-card-val" id="r-mode">—</div></div>
+          </div>
+
+          <!-- Clinical note -->
+          <div class="clinical-note">
+            <div class="clinical-label">Clinical implication</div>
+            <div id="r-clinical">—</div>
+          </div>
+
+        </div><!-- /results -->
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* ── Config ─────────────────────────────────────────────────────────────── */
+const API_BASE   = window.location.origin;
+const TYPE_COLORS = {
+  glioma:      '#ef4444',
+  meningioma:  '#f59e0b',
+  pituitary:   '#a855f7',
+  no_tumor:    '#22c55e',
+};
+const TYPE_LABELS = {
+  glioma:     'Glioma',
+  meningioma: 'Meningioma',
+  pituitary:  'Pituitary Tumor',
+  no_tumor:   'No Tumor Detected',
+};
+const REGION_LABELS = {
+  frontal_lobe:     'Frontal Lobe',
+  parietal_lobe:    'Parietal Lobe',
+  temporal_lobe:    'Temporal Lobe',
+  occipital_lobe:   'Occipital Lobe',
+  cerebellum:       'Cerebellum',
+  brainstem:        'Brainstem',
+  pituitary_region: 'Pituitary Region',
+  central_region:   'Central Region',
+  none:             'N/A',
+};
+
+/* ── State ──────────────────────────────────────────────────────────────── */
+let originalDataURL = null;
+let heatmapDataURL  = null;
+let currentTab      = 'original';
+
+/* ── Health check ───────────────────────────────────────────────────────── */
+fetch(API_BASE + '/api/health')
+  .then(r => r.json())
+  .then(d => {
+    document.getElementById('mode-label').textContent =
+      d.mode === 'model' ? 'ResNet50 + GradCAM active' : 'AI Vision mode active';
+  })
+  .catch(() => {
+    document.getElementById('mode-label').textContent = 'Backend offline';
+  });
+
+/* ── File upload ────────────────────────────────────────────────────────── */
+const dz  = document.getElementById('dropzone');
+const fi  = document.getElementById('file-input');
+const can = document.getElementById('mri-canvas');
+const ctx = can.getContext('2d');
+
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', ()=> dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+fi.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+function loadFile(file) {
+  if (!file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = ev => showImage(ev.target.result);
+  reader.readAsDataURL(file);
+}
+
+function showImage(dataURL) {
+  originalDataURL = dataURL;
+  heatmapDataURL  = null;
+  currentTab      = 'original';
+  drawDataURL(dataURL);
+
+  document.getElementById('dropzone').style.display      = 'none';
+  document.getElementById('canvas-wrap').style.display   = 'block';
+  document.getElementById('analyze-btn').style.display   = 'block';
+  document.getElementById('clear-btn').style.display     = 'block';
+  document.getElementById('tab-heatmap').disabled        = true;
+  document.querySelectorAll('.img-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
+  document.getElementById('orig-badge').style.display    = '';
+  document.getElementById('heat-badge').style.display    = 'none';
+  hideResults();
+}
+
+function drawDataURL(dataURL) {
+  const img = new Image();
+  img.onload = () => {
+    can.width  = img.width;
+    can.height = img.height;
+    ctx.drawImage(img, 0, 0);
+  };
+  img.src = dataURL;
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.img-tab').forEach(t => t.classList.remove('active'));
+  if (tab === 'original') {
+    document.querySelectorAll('.img-tab')[0].classList.add('active');
+    drawDataURL(originalDataURL);
+    document.getElementById('orig-badge').style.display = '';
+    document.getElementById('heat-badge').style.display = 'none';
+  } else {
+    document.querySelectorAll('.img-tab')[1].classList.add('active');
+    if (heatmapDataURL) {
+      drawDataURL(heatmapDataURL);
+      document.getElementById('orig-badge').style.display = 'none';
+      document.getElementById('heat-badge').style.display = '';
+    }
+  }
+}
+
+/* ── Reset ──────────────────────────────────────────────────────────────── */
+function reset() {
+  originalDataURL = null; heatmapDataURL = null;
+  document.getElementById('dropzone').style.display    = 'block';
+  document.getElementById('canvas-wrap').style.display = 'none';
+  document.getElementById('analyze-btn').style.display = 'none';
+  document.getElementById('clear-btn').style.display   = 'none';
+  document.getElementById('file-input').value          = '';
+  hideResults();
+  clearBrainDiagram();
+}
+
+function hideResults() {
+  document.getElementById('placeholder').style.display = 'block';
+  document.getElementById('results').style.display     = 'none';
+  document.getElementById('loading').style.display     = 'none';
+  document.getElementById('error-box').style.display   = 'none';
+}
+
+/* ── Analyze ────────────────────────────────────────────────────────────── */
+const loadMsgs = [
+  'Preprocessing MRI image…',
+  'Extracting deep features…',
+  'Running ResNet50 inference…',
+  'Computing GradCAM heatmap…',
+  'Localising tumor region…',
+];
+let loadInterval = null;
+
+async function analyze() {
+  if (!originalDataURL) return;
+
+  // UI: loading state
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('results').style.display     = 'none';
+  document.getElementById('loading').style.display     = 'flex';
+  document.getElementById('analyze-btn').disabled      = true;
+  document.getElementById('error-box').style.display   = 'none';
+
+  let msgIdx = 0;
+  loadInterval = setInterval(() => {
+    document.getElementById('load-msg').textContent = loadMsgs[msgIdx++ % loadMsgs.length];
+  }, 900);
+
+  try {
+    const resp = await fetch(API_BASE + '/api/analyze', {
+      method : 'POST',
+      headers: {'Content-Type':'application/json'},
+      body   : JSON.stringify({ image: originalDataURL }),
+    });
+    const data = await resp.json();
+    if (!data.success) throw new Error(data.error || 'Server error');
+    renderResults(data);
+  } catch(err) {
+    document.getElementById('loading').style.display     = 'none';
+    document.getElementById('placeholder').style.display = 'block';
+    const eb = document.getElementById('error-box');
+    eb.textContent = '⚠ ' + err.message;
+    eb.style.display = 'block';
+  } finally {
+    clearInterval(loadInterval);
+    document.getElementById('analyze-btn').disabled = false;
+  }
+}
+
+/* ── Render results ─────────────────────────────────────────────────────── */
+function renderResults(d) {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+
+  const color    = TYPE_COLORS[d.tumor_type] || '#94a3b8';
+  const label    = TYPE_LABELS[d.tumor_type] || d.tumor_type;
+  const loc      = d.location || {};
+  const isNoTumor = d.tumor_type === 'no_tumor';
+
+  // Type card
+  const tc = document.getElementById('type-card');
+  tc.style.setProperty('--accent-color', color);
+  tc.style.borderColor = color + '40';
+  document.getElementById('r-type').textContent = label;
+  document.getElementById('r-type').style.color = color;
+  document.getElementById('r-conf').textContent = d.confidence + '%';
+  document.getElementById('r-conf').style.color  = color;
+
+  // Probability bars
+  const probs  = d.all_probs || {};
+  const probEl = document.getElementById('prob-bars');
+  probEl.innerHTML = Object.entries(probs)
+    .sort((a,b) => b[1]-a[1])
+    .map(([name, val]) => {
+      const c = TYPE_COLORS[name] || '#94a3b8';
+      return `<div class="prob-row">
+        <span class="prob-name">${TYPE_LABELS[name]||name}</span>
+        <div class="prob-bar-wrap">
+          <div class="prob-bar-fill" style="width:${val}%;background:${c}"></div>
+        </div>
+        <span class="prob-val">${val.toFixed(1)}%</span>
+      </div>`;
+    }).join('');
+
+  // Location badges
+  const badgesEl = document.getElementById('r-badges');
+  badgesEl.innerHTML = '';
+  if (!isNoTumor && loc.hemisphere && loc.hemisphere !== 'not_applicable') {
+    badgesEl.innerHTML += `<span class="badge badge-teal">${loc.hemisphere} hemisphere</span>`;
+  }
+  if (!isNoTumor && loc.region && loc.region !== 'none') {
+    badgesEl.innerHTML += `<span class="badge badge-blue">${REGION_LABELS[loc.region]||loc.region}</span>`;
+  }
+
+  // Location description
+  document.getElementById('r-loc-desc').textContent =
+    isNoTumor ? 'No tumor mass detected in this scan.' :
+    (d.location_description || `Tumor detected in the ${REGION_LABELS[loc.region]||loc.region||'brain'}.`);
+
+  // Info grid
+  document.getElementById('r-hemi').textContent    = isNoTumor ? 'N/A' : (loc.hemisphere || '—');
+  document.getElementById('r-region').textContent  = isNoTumor ? 'None' : (REGION_LABELS[loc.region] || '—');
+  document.getElementById('r-finding').textContent = d.mri_characteristics || 'See GradCAM heatmap';
+
+  const modeTag = document.getElementById('r-mode');
+  if (d.mode === 'model') {
+    modeTag.innerHTML = '<span class="mode-tag mode-model">ResNet50 + GradCAM</span>';
+  } else {
+    modeTag.innerHTML = '<span class="mode-tag mode-ai">Claude Vision API</span>';
+  }
+
+  // Clinical note
+  document.getElementById('r-clinical').textContent = d.clinical_note || '—';
+
+  // GradCAM heatmap
+  if (d.heatmap) {
+    heatmapDataURL = d.heatmap;
+    document.getElementById('tab-heatmap').disabled = false;
+    // Auto-switch to heatmap
+    switchTab('heatmap');
+  }
+
+  // Brain diagram
+  highlightBrainRegion(loc.region, loc.hemisphere);
+}
+
+/* ── Brain diagram highlighting ─────────────────────────────────────────── */
+function clearBrainDiagram() {
+  document.querySelectorAll('.region-highlight').forEach(el => el.classList.remove('active'));
+}
+
+function highlightBrainRegion(region, hemisphere) {
+  clearBrainDiagram();
+  if (!region || region === 'none') return;
+
+  const IDs = {
+    frontal_lobe:     hemisphere === 'right' ? ['rgn-frontal_lobe-r']   : hemisphere === 'bilateral' ? ['rgn-frontal_lobe','rgn-frontal_lobe-r'] : ['rgn-frontal_lobe'],
+    parietal_lobe:    hemisphere === 'right' ? ['rgn-parietal_lobe-r']  : hemisphere === 'bilateral' ? ['rgn-parietal_lobe','rgn-parietal_lobe-r']: ['rgn-parietal_lobe'],
+    temporal_lobe:    hemisphere === 'right' ? ['rgn-temporal_lobe-r']  : hemisphere === 'bilateral' ? ['rgn-temporal_lobe','rgn-temporal_lobe-r']: ['rgn-temporal_lobe'],
+    occipital_lobe:   ['rgn-occipital_lobe'],
+    cerebellum:       ['rgn-cerebellum'],
+    brainstem:        ['rgn-brainstem'],
+    pituitary_region: ['rgn-pituitary_region'],
+    central_region:   ['rgn-pituitary_region', 'rgn-brainstem'],
+  };
+
+  const ids = IDs[region] || [];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('active');
+  });
+}
+</script>
+</body>
+</html>
